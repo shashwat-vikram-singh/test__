@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SWIM-SERVER — Complete Docker Migration Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --bg2: #161b22;
+    --bg3: #21262d;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #7d8590;
+    --blue: #58a6ff;
+    --blue-bg: #0d2137;
+    --green: #3fb950;
+    --green-bg: #0d2b17;
+    --orange: #d29922;
+    --orange-bg: #2b1e00;
+    --red: #f85149;
+    --red-bg: #2d1115;
+    --purple: #bc8cff;
+    --purple-bg: #1d1235;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  /* ── Layout ── */
+  .layout { display: flex; min-height: 100vh; }
+
+  nav {
+    width: 260px;
+    min-width: 260px;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 24px 0;
+  }
+
+  nav .logo {
+    padding: 0 20px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+
+  nav .logo-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--blue);
+  }
+
+  nav .logo-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  nav a {
+    display: block;
+    padding: 6px 20px;
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13px;
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+  }
+
+  nav a:hover { color: var(--text); background: var(--bg3); }
+  nav a.active { color: var(--blue); border-left-color: var(--blue); background: var(--blue-bg); }
+
+  nav .nav-section {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 16px 20px 4px;
+  }
+
+  main {
+    flex: 1;
+    padding: 48px 64px;
+    max-width: 900px;
+  }
+
+  /* ── Typography ── */
+  h1 {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 48px 0 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h3 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 28px 0 10px;
+  }
+
+  p { margin-bottom: 14px; color: var(--text); }
+  strong { font-weight: 600; }
+
+  .subtitle {
+    font-size: 16px;
+    color: var(--muted);
+    margin-bottom: 32px;
+    line-height: 1.6;
+  }
+
+  /* ── Step boxes ── */
+  .step {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 20px 0;
+    overflow: hidden;
+  }
+
+  .step-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .step-header:hover { background: #2a3038; }
+
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #000;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .step-title { font-weight: 600; font-size: 15px; flex: 1; }
+  .step-chevron { color: var(--muted); font-size: 12px; transition: transform 0.2s; }
+  .step.open .step-chevron { transform: rotate(90deg); }
+
+  .step-body {
+    padding: 20px;
+    display: none;
+  }
+  .step.open .step-body { display: block; }
+
+  /* ── Code blocks ── */
+  pre {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    margin: 12px 0;
+    position: relative;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.6;
+    color: #e6edf3;
+  }
+
+  p code, li code {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 12.5px;
+    color: var(--blue);
+  }
+
+  .code-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-bottom: 4px;
+    margin-top: 14px;
+  }
+
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 3px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .copy-btn:hover { color: var(--text); border-color: var(--blue); }
+
+  /* ── Callout boxes ── */
+  .callout {
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 14px 0;
+    font-size: 14px;
+    border-left: 3px solid;
+  }
+
+  .callout-info    { background: var(--blue-bg);   border-color: var(--blue);   color: #a5c8ff; }
+  .callout-success { background: var(--green-bg);  border-color: var(--green);  color: #7ee8a2; }
+  .callout-warn    { background: var(--orange-bg); border-color: var(--orange); color: #f0c97a; }
+  .callout-danger  { background: var(--red-bg);    border-color: var(--red);    color: #ffa198; }
+
+  .callout strong { display: block; margin-bottom: 4px; }
+
+  /* ── Tables ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 13.5px;
+  }
+
+  th {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    text-align: left;
+    font-weight: 600;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  td {
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    vertical-align: top;
+  }
+
+  tr:nth-child(even) td { background: #0d1117; }
+
+  /* ── File tree ── */
+  .filetree {
+    background: #010409;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.9;
+  }
+
+  .tree-dir  { color: var(--blue); }
+  .tree-file { color: #e6edf3; }
+  .tree-new  { color: var(--green); }
+  .tree-note { color: var(--muted); font-style: italic; }
+
+  /* ── Phase badge ── */
+  .phase-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-right: 8px;
+  }
+
+  .badge-blue   { background: var(--blue-bg);   color: var(--blue);   border: 1px solid var(--blue); }
+  .badge-green  { background: var(--green-bg);  color: var(--green);  border: 1px solid var(--green); }
+  .badge-orange { background: var(--orange-bg); color: var(--orange); border: 1px solid var(--orange); }
+
+  /* ── Lists ── */
+  ul, ol {
+    padding-left: 22px;
+    margin-bottom: 14px;
+  }
+  li { margin-bottom: 6px; }
+
+  /* ── Header bar ── */
+  .page-header {
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+
+  .header-meta {
+    display: flex;
+    gap: 12px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .meta-tag {
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  /* ── Section anchor ── */
+  section { scroll-margin-top: 24px; }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+<!-- ═══════════════════════════════════════════════════════ SIDEBAR ══════ -->
+<nav>
+  <div class="logo">
+    <div class="logo-title">SWIM-SERVER</div>
+    <div class="logo-sub">Docker Migration Guide</div>
+  </div>
+
+  <div class="nav-section">Overview</div>
+  <a href="#what-is-docker">What is Docker?</a>
+  <a href="#big-picture">The Big Picture</a>
+  <a href="#folder-structure">Folder Structure</a>
+
+  <div class="nav-section">Phase 0 — Environment</div>
+  <a href="#install-docker">Install Docker</a>
+  <a href="#project-layout">Set Up Project Layout</a>
+  <a href="#env-file">Create .env File</a>
+
+  <div class="nav-section">Phase 1 — Database</div>
+  <a href="#postgres-setup">PostgreSQL Container</a>
+  <a href="#schema-init">Schema Initialisation</a>
+  <a href="#verify-db">Verify Database</a>
+
+  <div class="nav-section">Phase 2 — Code Migration</div>
+  <a href="#migration-strategy">Strategy: libpq</a>
+  <a href="#swim-pg-header">swim_pg.h Header</a>
+  <a href="#connect-migrate">connect_to_database</a>
+  <a href="#errorfunc-migrate">errorfunc</a>
+  <a href="#makefile-update">Update Makefile</a>
+
+  <div class="nav-section">Phase 3 — Container Build</div>
+  <a href="#dockerfile-explained">Dockerfile Explained</a>
+  <a href="#entrypoint-explained">Entrypoint Explained</a>
+  <a href="#compose-explained">Compose Explained</a>
+
+  <div class="nav-section">Phase 4 — Run &amp; Test</div>
+  <a href="#first-run">First Run</a>
+  <a href="#verify-running">Verify Everything Works</a>
+  <a href="#common-commands">Common Commands</a>
+  <a href="#troubleshooting">Troubleshooting</a>
+
+  <div class="nav-section">Phase 5 — Next Modules</div>
+  <a href="#next-modules">Module Sequence</a>
+  <a href="#oracle-to-pg">Oracle→PG Reference</a>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════ MAIN ═════════ -->
+<main>
+
+<!-- ── Header ── -->
+<div class="page-header">
+  <h1>SWIM-SERVER Docker Migration</h1>
+  <p class="subtitle">
+    Complete step-by-step guide to migrate SWIM-SERVER from Oracle Pro*C to PostgreSQL
+    and run everything inside Docker. Start here if you have zero Docker experience.
+  </p>
+  <div class="header-meta">
+    <span class="meta-tag badge-blue">Oracle Pro*C → libpq</span>
+    <span class="meta-tag badge-blue">27 .pc files</span>
+    <span class="meta-tag badge-green">PostgreSQL 16</span>
+    <span class="meta-tag badge-orange">Docker Compose</span>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     WHAT IS DOCKER
+════════════════════════════════════════════════════════════════════ -->
+<section id="what-is-docker">
+<h2>What is Docker? (Start Here)</h2>
+
+<p>Right now, SWIM-SERVER runs on a physical server that has Oracle installed, specific library paths configured, and a bunch of environment variables set. If you move to a new server, you have to do all of that setup again. Docker solves this.</p>
+
+<p><strong>Docker packages your application + everything it needs into a "container."</strong> The container runs identically on any machine. You never touch the host server's Oracle installation again — it is completely replaced by a PostgreSQL container.</p>
+
+<p>Think of it like this:</p>
+
+<table>
+  <tr><th>Without Docker</th><th>With Docker</th></tr>
+  <tr><td>Oracle installed on the server</td><td>PostgreSQL runs in its own container</td></tr>
+  <tr><td>App binary + libraries on the server</td><td>App + libraries in its own container</td></tr>
+  <tr><td>Manual environment variable setup</td><td>All config in docker-compose.yml</td></tr>
+  <tr><td>"Works on my machine" problems</td><td>Same container runs everywhere</td></tr>
+  <tr><td>Upgrade = reinstall everything</td><td>Upgrade = pull new image</td></tr>
+</table>
+
+<h3>The two tools you will use</h3>
+<ul>
+  <li><strong>Docker</strong> — runs individual containers</li>
+  <li><strong>Docker Compose</strong> — runs multiple containers together (your app + PostgreSQL)</li>
+</ul>
+
+<div class="callout callout-info">
+  <strong>Key mental model</strong>
+  A container is like a tiny isolated computer running inside your real computer. It has its own filesystem, its own processes, its own network. Containers talk to each other by name — <code>postgres</code> and <code>swim-server</code> can find each other because Docker Compose puts them on the same virtual network.
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     BIG PICTURE
+════════════════════════════════════════════════════════════════════ -->
+<section id="big-picture">
+<h2>The Big Picture</h2>
+
+<p>Here is the full target architecture. Two containers, one network:</p>
+
+<div class="filetree">
+┌─────────────────────────────────────────────────────────────┐<br>
+│  Docker host (your server / VM)                             │<br>
+│                                                             │<br>
+│  ┌──────────────────────┐    ┌──────────────────────────┐  │<br>
+│  │  swim-server         │    │  postgres                │  │<br>
+│  │  container           │───▶│  container               │  │<br>
+│  │                      │    │                          │  │<br>
+│  │  hce_server.e        │    │  PostgreSQL 16           │  │<br>
+│  │  stp.e  hkp.e etc.   │    │  database: SWIMDB        │  │<br>
+│  │                      │    │  user: SWIMDB            │  │<br>
+│  │  libpq (not Oracle)  │    │                          │  │<br>
+│  └──────────────────────┘    └──────────────────────────┘  │<br>
+│         │                             │                     │<br>
+│    ports 22280–22296             port 5432                  │<br>
+│         │                             │                     │<br>
+│   ─ ─ ─swim_net (bridge network)─ ─ ─                      │<br>
+└─────────────────────────────────────────────────────────────┘<br>
+</div>
+
+<h3>What needs to happen before Docker</h3>
+<p>Docker is <strong>Phase 3</strong>. You must do Phases 0–2 first:</p>
+
+<table>
+  <tr><th>Phase</th><th>What</th><th>Why it must come first</th></tr>
+  <tr><td><span class="phase-badge badge-orange">0</span>Environment</td><td>Install Docker, set up folders</td><td>Nothing works without this</td></tr>
+  <tr><td><span class="phase-badge badge-orange">1</span>Database</td><td>Start PostgreSQL, create schema</td><td>App needs a DB to connect to</td></tr>
+  <tr><td><span class="phase-badge badge-orange">2</span>Code</td><td>Replace Oracle .pc files with libpq .c files</td><td>Dockerfile builds from source — code must compile</td></tr>
+  <tr><td><span class="phase-badge badge-green">3</span>Container</td><td>Build and run Docker containers</td><td>The final goal</td></tr>
+</table>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     FOLDER STRUCTURE
+════════════════════════════════════════════════════════════════════ -->
+<section id="folder-structure">
+<h2>Target Folder Structure</h2>
+
+<p>Your project root should look exactly like this. Create the <code>docker/</code> folders — everything else already exists in SWIM-SERVER.</p>
+
+<div class="filetree">
+<span class="tree-dir">SWIM-SERVER/</span>  ← your existing project root<br>
+│<br>
+├── <span class="tree-new">docker-compose.yml</span>           ← <span class="tree-note">NEW — provided</span><br>
+├── <span class="tree-new">.env</span>                         ← <span class="tree-note">NEW — you create from .env.template</span><br>
+├── <span class="tree-new">.gitignore</span>                   ← <span class="tree-note">NEW — provided</span><br>
+│<br>
+├── <span class="tree-new">docker/</span>                      ← <span class="tree-note">NEW folder — create this</span><br>
+│   ├── <span class="tree-new">swim-server/</span><br>
+│   │   ├── <span class="tree-new">Dockerfile</span>           ← <span class="tree-note">NEW — provided</span><br>
+│   │   └── <span class="tree-new">entrypoint.sh</span>        ← <span class="tree-note">NEW — provided</span><br>
+│   └── <span class="tree-new">postgres/</span><br>
+│       └── <span class="tree-new">init/</span><br>
+│           └── <span class="tree-new">01_swim_schema.sql</span> ← <span class="tree-note">NEW — provided</span><br>
+│<br>
+└── <span class="tree-dir">SWIM-SERVER/</span>                 ← existing source tree<br>
+    ├── <span class="tree-dir">source/</span><br>
+    │   ├── <span class="tree-dir">library/gen_lib/</span><br>
+    │   │   ├── <span class="tree-new">connect_to_database.c</span>  ← <span class="tree-note">REPLACE .pc — provided</span><br>
+    │   │   ├── <span class="tree-new">errorfunc.c</span>            ← <span class="tree-note">REPLACE .pc — provided</span><br>
+    │   │   └── <span class="tree-new">Makefile</span>               ← <span class="tree-note">UPDATE — provided</span><br>
+    │   ├── <span class="tree-dir">include_files/gen_incl/</span><br>
+    │   │   └── <span class="tree-new">swim_pg.h</span>              ← <span class="tree-note">NEW — provided</span><br>
+    │   └── <span class="tree-dir">configuration/</span><br>
+    │       └── <span class="tree-file">configuration.properties</span>  ← <span class="tree-note">UPDATE url= line</span><br>
+    └── <span class="tree-dir">exec/system/</span>               ← compiled binaries go here<br>
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     INSTALL DOCKER
+════════════════════════════════════════════════════════════════════ -->
+<section id="install-docker">
+<h2>Phase 0 — Step 1: Install Docker</h2>
+
+<div class="callout callout-info">
+  <strong>One-time setup</strong>
+  You only do this once per machine. If Docker is already installed, skip to the next step.
+</div>
+
+<h3>On Ubuntu / Debian Linux (recommended)</h3>
+
+<div class="code-label">Run these commands in your terminal, one line at a time:</div>
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># 1. Remove any old Docker versions
+sudo apt-get remove docker docker-engine docker.io containerd runc
+
+# 2. Install dependencies
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl gnupg lsb-release
+
+# 3. Add Docker's official GPG key
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | \
+  sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+
+# 4. Add the Docker repository
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+  https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | \
+  sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# 5. Install Docker Engine and Docker Compose
+sudo apt-get update
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+
+# 6. Add your user to the docker group (so you don't need sudo every time)
+sudo usermod -aG docker $USER
+
+# 7. Apply group change (or log out and back in)
+newgrp docker</code></pre>
+
+<h3>Verify installation</h3>
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code>docker --version
+# Should print: Docker version 24.x.x or newer
+
+docker compose version
+# Should print: Docker Compose version v2.x.x or newer
+
+docker run hello-world
+# Should print a success message</code></pre>
+
+<div class="callout callout-success">
+  <strong>If you see "Hello from Docker!" — installation succeeded.</strong>
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     PROJECT LAYOUT
+════════════════════════════════════════════════════════════════════ -->
+<section id="project-layout">
+<h2>Phase 0 — Step 2: Set Up Project Layout</h2>
+
+<p>Create the Docker-related folders and copy the provided files into place.</p>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Go to your project root (wherever SWIM-SERVER lives)
+cd /path/to/your/project
+
+# Create the docker folder structure
+mkdir -p docker/swim-server
+mkdir -p docker/postgres/init
+
+# Copy provided files into correct locations
+# (assuming you downloaded the provided files into ~/Downloads/)
+
+cp ~/Downloads/docker-compose.yml        ./docker-compose.yml
+cp ~/Downloads/.gitignore                ./.gitignore
+cp ~/Downloads/Dockerfile                ./docker/swim-server/Dockerfile
+cp ~/Downloads/entrypoint.sh             ./docker/swim-server/entrypoint.sh
+cp ~/Downloads/01_swim_schema.sql        ./docker/postgres/init/01_swim_schema.sql
+
+# Make entrypoint executable
+chmod +x docker/swim-server/entrypoint.sh
+
+# Copy migrated source files
+cp ~/Downloads/swim_pg.h                 ./SWIM-SERVER/source/include_files/gen_incl/swim_pg.h
+cp ~/Downloads/connect_to_database.c     ./SWIM-SERVER/source/library/gen_lib/connect_to_database.c
+cp ~/Downloads/errorfunc.c               ./SWIM-SERVER/source/library/gen_lib/errorfunc.c
+cp ~/Downloads/Makefile_gen_lib          ./SWIM-SERVER/source/library/gen_lib/Makefile</code></pre>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     ENV FILE
+════════════════════════════════════════════════════════════════════ -->
+<section id="env-file">
+<h2>Phase 0 — Step 3: Create Your .env File</h2>
+
+<p>The <code>.env</code> file holds secrets (passwords) that you never commit to git. Docker Compose automatically reads it.</p>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Copy the template
+cp ~/Downloads/.env.template ./.env
+
+# Edit it — set a real password for your PostgreSQL database
+nano .env</code></pre>
+
+<p>The file should look like this (change the password):</p>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code>DB_PASSWORD=YourStrongPasswordHere123!</code></pre>
+
+<div class="callout callout-warn">
+  <strong>Never use the word "password" as your password.</strong>
+  Pick something strong. This is the password Docker will set when it creates the PostgreSQL database.
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     POSTGRES SETUP
+════════════════════════════════════════════════════════════════════ -->
+<section id="postgres-setup">
+<h2>Phase 1 — Step 1: Start the PostgreSQL Container</h2>
+
+<p>You will start only the PostgreSQL container first, to make sure the database works before touching the application.</p>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Start ONLY the postgres container (not swim-server yet)
+docker compose up -d postgres</code></pre>
+
+<p>What each part means:</p>
+<ul>
+  <li><code>docker compose</code> — run a Docker Compose command</li>
+  <li><code>up</code> — start containers</li>
+  <li><code>-d</code> — detached mode (runs in background, terminal stays free)</li>
+  <li><code>postgres</code> — only start this specific service</li>
+</ul>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Check it started correctly
+docker compose ps
+
+# Expected output:
+# NAME            STATUS          PORTS
+# swim_postgres   Up (healthy)    0.0.0.0:5432->5432/tcp</code></pre>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># See the startup logs
+docker compose logs postgres
+
+# Look for this line — it means PostgreSQL is ready:
+# database system is ready to accept connections</code></pre>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     SCHEMA INIT
+════════════════════════════════════════════════════════════════════ -->
+<section id="schema-init">
+<h2>Phase 1 — Step 2: Understand Schema Initialisation</h2>
+
+<p>The file <code>docker/postgres/init/01_swim_schema.sql</code> runs <strong>automatically</strong> the first time the PostgreSQL container starts. It creates the tables and sequences SWIM-SERVER needs.</p>
+
+<p>It already contains:</p>
+<ul>
+  <li><code>t_error</code> — severity lookup table (used by errorfunc)</li>
+  <li><code>t_errorlog</code> — application error log (used by errorfunc)</li>
+  <li><code>t_errorlog_seq</code> — sequence for error log IDs</li>
+</ul>
+
+<p>As you migrate each <code>.pc</code> module, you will add that module's tables to this file.</p>
+
+<div class="callout callout-warn">
+  <strong>Important:</strong> This file only runs once — on first container creation. If you need to re-run it (e.g. after adding more tables), you must destroy the volume and recreate the container:
+</div>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># ONLY run this if you need to reset the database completely
+# WARNING: This deletes all data
+docker compose down -v
+docker compose up -d postgres</code></pre>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     VERIFY DB
+════════════════════════════════════════════════════════════════════ -->
+<section id="verify-db">
+<h2>Phase 1 — Step 3: Verify the Database</h2>
+
+<p>Connect to the running PostgreSQL container and confirm the schema was created.</p>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Connect to the postgres container using psql
+docker exec -it swim_postgres psql -U SWIMDB -d SWIMDB</code></pre>
+
+<p>What this means: <code>docker exec -it</code> runs a command inside a running container. <code>psql -U SWIMDB -d SWIMDB</code> opens a PostgreSQL shell as user SWIMDB on database SWIMDB.</p>
+
+<p>Once inside the <code>psql</code> shell, type these commands:</p>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code>-- List all tables
+\dt
+
+-- Expected output:
+--  Schema |    Name     | Type  |  Owner
+-- --------+-------------+-------+--------
+--  public | t_error     | table | SWIMDB
+--  public | t_errorlog  | table | SWIMDB
+
+-- Check the t_error rows were inserted
+SELECT * FROM t_error;
+
+-- Exit psql
+\q</code></pre>
+
+<div class="callout callout-success">
+  <strong>If you see t_error and t_errorlog — your database is ready.</strong>
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     MIGRATION STRATEGY
+════════════════════════════════════════════════════════════════════ -->
+<section id="migration-strategy">
+<h2>Phase 2 — The Code Migration Strategy</h2>
+
+<p>Before building the Docker image, the C source code must compile against PostgreSQL instead of Oracle. The documents mandate a single approach: <strong>libpq</strong>.</p>
+
+<table>
+  <tr><th>Oracle way (current)</th><th>PostgreSQL way (target)</th></tr>
+  <tr><td>Oracle Instant Client</td><td>libpq (PostgreSQL client library)</td></tr>
+  <tr><td>PROC precompiler converts .pc → .c</td><td>Plain .c files, compiled directly with gcc</td></tr>
+  <tr><td>EXEC SQL BEGIN DECLARE SECTION</td><td>Plain C variables</td></tr>
+  <tr><td>EXEC SQL CONNECT ... USING ...</td><td>PQconnectdb()</td></tr>
+  <tr><td>EXEC SQL SELECT ... INTO :var</td><td>PQexecParams() + PQgetvalue()</td></tr>
+  <tr><td>sqlca.sqlcode != 0</td><td>SWIM_PG_ERR(res) macro</td></tr>
+  <tr><td>sqlca.sqlerrm.sqlerrmc</td><td>PQerrorMessage(swim_conn)</td></tr>
+  <tr><td>seq.nextval FROM dual</td><td>swim_pg_nextval("seq", &amp;val)</td></tr>
+</table>
+
+<div class="callout callout-info">
+  <strong>Why libpq and not ECPG?</strong>
+  ECPG keeps the EXEC SQL syntax but still needs a precompiler. libpq gives you plain C that compiles directly with gcc, works better for binary data (BYTEA), has better concurrency behaviour, and removes the Oracle-style precompiler dependency entirely. The project documents mandate libpq as the only production standard.
+</div>
+
+<h3>Migration order (dependency sequence)</h3>
+<ol>
+  <li><strong>swim_pg.h</strong> — shared header, everything else depends on this</li>
+  <li><strong>connect_to_database.c</strong> — the connection, used by all modules</li>
+  <li><strong>errorfunc.c</strong> — logging, used by all modules</li>
+  <li><strong>schfns, comfuncs, TMHval, FPDU_create</strong> — shared libraries</li>
+  <li><strong>hce_server, stp, hkp, tsh_child, services</strong> — heavy server modules</li>
+  <li><strong>mep, mep_client, clone_server</strong> — edge modules</li>
+</ol>
+
+<div class="callout callout-warn">
+  <strong>Do not skip steps.</strong> Later modules call functions from earlier modules. If you migrate hkp before errorfunc, the build will fail because hkp calls errorlog() which is in errorfunc.
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     swim_pg.h
+════════════════════════════════════════════════════════════════════ -->
+<section id="swim-pg-header">
+<h2>Phase 2 — Step 1: The Shared Header (swim_pg.h)</h2>
+
+<p>This is the most important file in the migration. Every single converted module includes it. It replaces <code>sqlca.h</code> and provides all the helper macros.</p>
+
+<p><strong>Copy it to:</strong> <code>SWIM-SERVER/source/include_files/gen_incl/swim_pg.h</code></p>
+
+<p>Key things it provides:</p>
+
+<table>
+  <tr><th>What it is</th><th>What it replaces</th></tr>
+  <tr><td><code>extern PGconn *swim_conn</code></td><td>Oracle's implicit connection state</td></tr>
+  <tr><td><code>SWIM_PG_ERR(res)</code></td><td><code>sqlca.sqlcode != 0</code></td></tr>
+  <tr><td><code>SWIM_PG_CLEAR(res)</code></td><td>No Oracle equivalent — mandatory in libpq to free memory</td></tr>
+  <tr><td><code>SWIM_PG_VAL(res, row, col)</code></td><td>The <code>:host_variable</code> INTO syntax</td></tr>
+  <tr><td><code>swim_pg_nextval("seq", &amp;val)</code></td><td><code>SELECT seq.nextval FROM dual</code></td></tr>
+  <tr><td><code>swim_pg_currval("seq", &amp;val)</code></td><td><code>SELECT seq.currval FROM dual</code></td></tr>
+</table>
+
+<div class="callout callout-danger">
+  <strong>SWIM_PG_CLEAR(res) is mandatory after every query.</strong>
+  In Oracle Pro*C, result memory was managed automatically. In libpq, you MUST call PQclear() on every PGresult* — on success paths AND error paths. Forgetting this causes memory leaks. The SWIM_PG_CLEAR macro makes this safe.
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     CONNECT_TO_DATABASE
+════════════════════════════════════════════════════════════════════ -->
+<section id="connect-migrate">
+<h2>Phase 2 — Step 2: connect_to_database.c</h2>
+
+<p><strong>Replace the old file at:</strong> <code>SWIM-SERVER/source/library/gen_lib/connect_to_database.c</code></p>
+
+<p>This was previously Oracle-generated output from <code>connect_to_database.pc</code>. The new file is hand-written and will not be regenerated.</p>
+
+<h3>The key translation</h3>
+
+<div class="code-label">Oracle Pro*C (what was there before):</div>
+<pre><code>EXEC SQL CONNECT :username IDENTIFIED BY :password USING :database;</code></pre>
+
+<div class="code-label">PostgreSQL libpq (what replaces it):</div>
+<pre><code>char conninfo[2048];
+snprintf(conninfo, sizeof(conninfo),
+    "host=%s user=%s password=%s dbname=%s",
+    host, username, password, username);
+
+swim_conn = PQconnectdb(conninfo);
+
+if (PQstatus(swim_conn) != CONNECTION_OK) {
+    /* handle error */
+    PQfinish(swim_conn);
+    swim_conn = NULL;
+    return -1;
+}</code></pre>
+
+<h3>Update configuration.properties</h3>
+
+<p>The <code>url</code> key currently contains an Oracle connection string. PostgreSQL only needs the hostname.</p>
+
+<div class="code-label">Open SWIM-SERVER/source/configuration/configuration.properties and change:</div>
+<pre><code># BEFORE (Oracle format):
+url=192.168.10.217:1521/RAC.oracle.local
+
+# AFTER (PostgreSQL format — just the hostname or IP):
+url=192.168.10.217
+
+# Also change database_name if needed — this becomes both the PG user AND database name:
+database_name=SWIMDB</code></pre>
+
+<div class="callout callout-info">
+  When running in Docker, the <code>url</code> value will be automatically overwritten to <code>postgres</code> (the container name) by the entrypoint script. You don't need to worry about this for the Docker setup — but it must be a valid hostname for the non-Docker test.
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     ERRORFUNC
+════════════════════════════════════════════════════════════════════ -->
+<section id="errorfunc-migrate">
+<h2>Phase 2 — Step 3: errorfunc.c</h2>
+
+<p><strong>Replace the old file at:</strong> <code>SWIM-SERVER/source/library/gen_lib/errorfunc.c</code></p>
+
+<h3>What changed</h3>
+
+<p>Oracle's <code>errorfunc.pc</code> had 14 <code>EXEC SQL</code> statements spread across four identical verbose-level branches. The new file:</p>
+<ul>
+  <li>Removes all <code>EXEC SQL</code> blocks</li>
+  <li>Removes <code>EXEC SQL INCLUDE t_error.h</code> and <code>t_errorlog.h</code> — those headers declared host variables inside <code>EXEC SQL BEGIN DECLARE SECTION</code> blocks. They are now plain C variables declared at the top of errorfunc.c</li>
+  <li>Extracts the repeated INSERT and SELECT blocks into two small helper functions: <code>pg_insert_errorlog()</code> and <code>pg_get_severity_level()</code></li>
+  <li>Keeps all verbose-level branching, all fdebug file writing, and all config-file reading completely unchanged</li>
+</ul>
+
+<h3>The key translation</h3>
+
+<div class="code-label">Oracle — repeated 4 times in errorfunc.pc:</div>
+<pre><code>EXEC SQL INSERT INTO t_errorlog (tel_er_type, tel_er_num, tel_date, tel_time, tel_text, tel_status)
+VALUES (:tel_er_type, :tel_er_num,
+        TO_DATE(to_char(sysdate,'DD-MM-YYYY'),'DD-MM-YYYY'),
+        to_char(SYSDATE,'HH24:MI:SS'),
+        :tel_text, 'N');
+
+EXEC SQL SELECT t_errorlog_seq.currval INTO :errorlog_no FROM dual;</code></pre>
+
+<div class="code-label">PostgreSQL — one helper function called 4 times:</div>
+<pre><code>static int pg_insert_errorlog(void) {
+    char num_str[32];
+    snprintf(num_str, sizeof(num_str), "%lu", s_tel_er_num);
+
+    const char *sql =
+        "INSERT INTO t_errorlog "
+        "  (tel_er_type, tel_er_num, tel_date, tel_time, tel_text, tel_status) "
+        "VALUES ($1, $2, CURRENT_DATE, to_char(NOW(),'HH24:MI:SS'), $3, 'N')";
+
+    const char *params[3] = { s_tel_er_type, num_str, s_tel_text };
+
+    PGresult *res = PQexecParams(swim_conn, sql, 3, NULL, params, NULL, NULL, 0);
+    if (SWIM_PG_ERR(res)) {
+        fprintf(fdebug, "INSERT failed: %s\n", PQerrorMessage(swim_conn));
+        SWIM_PG_CLEAR(res);
+        return FAILURE;
+    }
+    SWIM_PG_CLEAR(res);
+
+    // Oracle: SELECT t_errorlog_seq.currval FROM dual
+    swim_pg_currval("t_errorlog_seq", &errorlog_no);
+    return SUCCESS;
+}</code></pre>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     MAKEFILE UPDATE
+════════════════════════════════════════════════════════════════════ -->
+<section id="makefile-update">
+<h2>Phase 2 — Step 4: Update the Makefile</h2>
+
+<p><strong>Replace:</strong> <code>SWIM-SERVER/source/library/gen_lib/Makefile</code></p>
+
+<p>Three changes in the Makefile:</p>
+
+<h3>Change 1: Add PostgreSQL include path</h3>
+<pre><code># ADD this line to INCLUDE_DIRS:
+INCLUDE_DIRS = \
+    -I$(SOURCE_DIR)/include_files/gen_incl \
+    -I/usr/include/postgresql        # ← ADD THIS</code></pre>
+
+<h3>Change 2: Add -lpq to linker flags</h3>
+<pre><code># BEFORE:
+LIB_EXTERNAL = \
+    -lcurl
+
+# AFTER:
+LIB_EXTERNAL = \
+    -lcurl \
+    -lpq                             # ← ADD THIS</code></pre>
+
+<h3>Change 3: Remove .pc from SOURCE_FILES</h3>
+<pre><code># BEFORE:
+SOURCE_FILES = \
+    connect_to_database.pc \         # ← REMOVE
+    errorfunc.pc \                   # ← REMOVE
+    ...
+
+# AFTER:
+SOURCE_FILES = \
+    connect_to_database.c \          # ← now plain .c
+    errorfunc.c \                    # ← now plain .c
+    ...</code></pre>
+
+<div class="callout callout-warn">
+  <strong>Also remove the .pc.c and .pc.o rules</strong> from the Makefile for these two files. They no longer go through the PROC precompiler. The provided Makefile_gen_lib file already has all three changes applied.
+</div>
+
+<h3>Test the build locally before Docker</h3>
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code>cd SWIM-SERVER/source
+source Path_names.sh          # set environment variables
+
+# Install libpq-dev if not already present
+sudo apt-get install -y libpq-dev
+
+# Build the gen_lib library
+make remake --directory=library/gen_lib
+
+# Expected: should produce libgen.a with no errors
+# If you see "connect_to_database.c:XX: error:" — there is a path or header problem
+# If you see "undefined reference to PQconnectdb" — -lpq is missing from Makefile</code></pre>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     DOCKERFILE EXPLAINED
+════════════════════════════════════════════════════════════════════ -->
+<section id="dockerfile-explained">
+<h2>Phase 3 — The Dockerfile Explained</h2>
+
+<p>The Dockerfile tells Docker how to build the swim-server container image. It has two stages.</p>
+
+<h3>Stage 1: builder</h3>
+<pre><code>FROM ubuntu:22.04 AS builder
+
+# Install build tools
+RUN apt-get install -y gcc make libpq-dev libcurl4-openssl-dev libssl-dev
+
+# Copy your SWIM-SERVER source code into the build container
+COPY SWIM-SERVER/ ./SWIM-SERVER/
+
+# Set the same environment variables Path_names.sh would set
+ENV SOURCE_DIR=/build/SWIM-SERVER/source
+...
+
+# Run the Makefile — this compiles everything
+RUN make all</code></pre>
+
+<h3>Stage 2: runtime</h3>
+<pre><code>FROM ubuntu:22.04 AS runtime
+
+# Only runtime libraries — no build tools (smaller image)
+RUN apt-get install -y libpq5 libcurl4 libssl3
+
+# Copy ONLY the compiled binaries from Stage 1
+COPY --from=builder /build/SWIM-SERVER/exec/system/*.e /opt/swim/exec/system/
+
+# Run as non-root user
+USER swimadmin</code></pre>
+
+<div class="callout callout-info">
+  <strong>Why two stages?</strong>
+  The build tools (gcc, make, headers) take ~400 MB. The final running container only needs the compiled .e binaries and the runtime .so libraries (~80 MB). Two-stage builds keep the production image small and secure.
+</div>
+
+<p><strong>Location:</strong> <code>docker/swim-server/Dockerfile</code></p>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     ENTRYPOINT
+════════════════════════════════════════════════════════════════════ -->
+<section id="entrypoint-explained">
+<h2>Phase 3 — The Entrypoint Script Explained</h2>
+
+<p>The entrypoint script runs every time the swim-server container starts. It does three things:</p>
+
+<ol>
+  <li><strong>Waits for PostgreSQL</strong> — keeps retrying until <code>pg_isready</code> succeeds. This is belt-and-suspenders on top of Docker Compose's <code>depends_on</code> healthcheck.</li>
+  <li><strong>Patches configuration.properties</strong> — overwrites the <code>url=</code> line with <code>DB_HOST</code> (which is the string <code>postgres</code> — Docker's internal DNS name for the database container).</li>
+  <li><strong>Starts hce_server.e</strong> — using <code>exec</code> so the process gets Docker's signals (SIGTERM for graceful shutdown).</li>
+</ol>
+
+<p><strong>Location:</strong> <code>docker/swim-server/entrypoint.sh</code></p>
+
+<div class="callout callout-info">
+  <strong>How Docker DNS works:</strong> Inside the Docker network, containers find each other by their service name. The service is named <code>postgres</code> in docker-compose.yml, so <code>host=postgres</code> in the connection string resolves automatically. You never need an IP address.
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     COMPOSE EXPLAINED
+════════════════════════════════════════════════════════════════════ -->
+<section id="compose-explained">
+<h2>Phase 3 — docker-compose.yml Explained</h2>
+
+<p>This file defines both containers and how they connect. Key sections:</p>
+
+<pre><code>services:
+  postgres:                           # Container 1: the database
+    image: postgres:16-bookworm       # Use official PostgreSQL 16 image
+    environment:
+      POSTGRES_USER: SWIMDB           # DB username
+      POSTGRES_PASSWORD: ${DB_PASSWORD}  # From your .env file
+      POSTGRES_DB: SWIMDB             # Database name
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # Data persists here
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d  # Schema SQL
+
+  swim-server:                        # Container 2: your application
+    build:
+      context: .
+      dockerfile: docker/swim-server/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy    # Don't start until DB is healthy
+    environment:
+      DB_HOST: postgres               # "postgres" = Docker DNS name of DB container
+      DB_NAME: SWIMDB
+      DB_USER: SWIMDB
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - swim_logs:/opt/swim/exec/log  # Logs persist here</code></pre>
+
+<p><strong>Location:</strong> <code>docker-compose.yml</code> (project root)</p>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     FIRST RUN
+════════════════════════════════════════════════════════════════════ -->
+<section id="first-run">
+<h2>Phase 4 — Step 1: First Full Run</h2>
+
+<p>Now that the code compiles and the database is running, build and start everything.</p>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Make sure you are in the project root (where docker-compose.yml lives)
+cd /path/to/your/project
+
+# Build the swim-server container image and start both containers
+docker compose up --build</code></pre>
+
+<p>What you will see:</p>
+<ul>
+  <li>Docker downloads the PostgreSQL 16 base image (one-time, ~100 MB)</li>
+  <li>Docker downloads the Ubuntu 22.04 build image (one-time, ~80 MB)</li>
+  <li>The builder stage runs <code>make all</code> — you will see GCC output</li>
+  <li>The runtime stage copies the binaries</li>
+  <li>PostgreSQL starts and runs <code>01_swim_schema.sql</code></li>
+  <li>swim-server waits for PostgreSQL, then starts <code>hce_server.e</code></li>
+</ul>
+
+<div class="callout callout-warn">
+  <strong>The first build takes 5–15 minutes</strong> because it compiles all the C source. Subsequent builds that don't change the source are fast (seconds) because Docker caches layers.
+</div>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Run in background after you have confirmed it works
+docker compose up --build -d</code></pre>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     VERIFY RUNNING
+════════════════════════════════════════════════════════════════════ -->
+<section id="verify-running">
+<h2>Phase 4 — Step 2: Verify Everything Works</h2>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Check both containers are running
+docker compose ps
+
+# Expected:
+# NAME            STATUS          PORTS
+# swim_postgres   Up (healthy)    0.0.0.0:5432->5432/tcp
+# swim_server     Up              0.0.0.0:22280->22280/tcp ...</code></pre>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Check swim-server logs
+docker compose logs swim-server
+
+# Look for these lines:
+# [entrypoint] PostgreSQL is ready.
+# [entrypoint] configuration.properties updated.
+# [entrypoint] Starting hce_server.e...
+# connected to database     ← from errorfunc.c errorlog()</code></pre>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Check that error logs are being written to the database
+docker exec -it swim_postgres psql -U SWIMDB -d SWIMDB \
+  -c "SELECT * FROM t_errorlog ORDER BY tel_number DESC LIMIT 10;"</code></pre>
+
+<pre><button class="copy-btn" onclick="copyCode(this)">copy</button><code># Check logs are being written to the log volume
+docker exec -it swim_server ls /opt/swim/exec/log/</code></pre>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     COMMON COMMANDS
+════════════════════════════════════════════════════════════════════ -->
+<section id="common-commands">
+<h2>Phase 4 — Common Commands Reference</h2>
+
+<table>
+  <tr><th>What you want to do</th><th>Command</th></tr>
+  <tr><td>Start everything</td><td><code>docker compose up -d</code></td></tr>
+  <tr><td>Start and rebuild images</td><td><code>docker compose up --build -d</code></td></tr>
+  <tr><td>Stop everything</td><td><code>docker compose down</code></td></tr>
+  <tr><td>Stop and delete all data</td><td><code>docker compose down -v</code></td></tr>
+  <tr><td>See what's running</td><td><code>docker compose ps</code></td></tr>
+  <tr><td>See live logs</td><td><code>docker compose logs -f</code></td></tr>
+  <tr><td>See only swim-server logs</td><td><code>docker compose logs -f swim-server</code></td></tr>
+  <tr><td>Open a shell in swim-server</td><td><code>docker exec -it swim_server bash</code></td></tr>
+  <tr><td>Open psql in postgres</td><td><code>docker exec -it swim_postgres psql -U SWIMDB -d SWIMDB</code></td></tr>
+  <tr><td>Restart only swim-server</td><td><code>docker compose restart swim-server</code></td></tr>
+  <tr><td>See container resource usage</td><td><code>docker stats</code></td></tr>
+  <tr><td>Remove all unused images</td><td><code>docker image prune</code></td></tr>
+</table>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     TROUBLESHOOTING
+════════════════════════════════════════════════════════════════════ -->
+<section id="troubleshooting">
+<h2>Phase 4 — Troubleshooting</h2>
+
+<div class="step" id="ts1">
+  <div class="step-header" onclick="toggleStep('ts1')">
+    <div class="step-num">?</div>
+    <div class="step-title">Build fails: "No such file or directory: swim_pg.h"</div>
+    <div class="step-chevron">▶</div>
+  </div>
+  <div class="step-body">
+    <p>The header file is not in the right place. Check it is at exactly:</p>
+    <pre><code>SWIM-SERVER/source/include_files/gen_incl/swim_pg.h</code></pre>
+    <p>Then check that the Makefile has <code>-I$(SOURCE_DIR)/include_files/gen_incl</code> in INCLUDE_DIRS.</p>
+  </div>
+</div>
+
+<div class="step" id="ts2">
+  <div class="step-header" onclick="toggleStep('ts2')">
+    <div class="step-num">?</div>
+    <div class="step-title">Build fails: "undefined reference to PQconnectdb"</div>
+    <div class="step-chevron">▶</div>
+  </div>
+  <div class="step-body">
+    <p>The linker cannot find libpq. Two possible causes:</p>
+    <p><strong>1. libpq-dev is not installed:</strong></p>
+    <pre><code>sudo apt-get install -y libpq-dev</code></pre>
+    <p><strong>2. -lpq is missing from the Makefile:</strong></p>
+    <pre><code>LIB_EXTERNAL = \
+    -lcurl \
+    -lpq     ← this line must be present</code></pre>
+  </div>
+</div>
+
+<div class="step" id="ts3">
+  <div class="step-header" onclick="toggleStep('ts3')">
+    <div class="step-num">?</div>
+    <div class="step-title">swim-server exits immediately after starting</div>
+    <div class="step-chevron">▶</div>
+  </div>
+  <div class="step-body">
+    <p>Check the logs for what happened:</p>
+    <pre><code>docker compose logs swim-server</code></pre>
+    <p>Common causes:</p>
+    <ul>
+      <li>"PostgreSQL did not become ready" → postgres container is unhealthy. Check <code>docker compose logs postgres</code></li>
+      <li>"unable to connect to database" → wrong DB_HOST, DB_USER, or DB_PASSWORD in .env</li>
+      <li>"unable to decrypt password" → the database_password in configuration.properties is the old Oracle-encrypted value. For testing, set DB_PASSWORD_PLAINTEXT in .env to bypass decryption</li>
+      <li>Segfault → binary compiled against wrong libraries. Rebuild with <code>docker compose up --build</code></li>
+    </ul>
+  </div>
+</div>
+
+<div class="step" id="ts4">
+  <div class="step-header" onclick="toggleStep('ts4')">
+    <div class="step-num">?</div>
+    <div class="step-title">postgres container shows "unhealthy"</div>
+    <div class="step-chevron">▶</div>
+  </div>
+  <div class="step-body">
+    <pre><code>docker compose logs postgres</code></pre>
+    <p>If you see "role SWIMDB does not exist" → the POSTGRES_USER in docker-compose.yml doesn't match. Check it is exactly <code>SWIMDB</code> (case-sensitive).</p>
+    <p>If the container keeps restarting, try resetting everything:</p>
+    <pre><code>docker compose down -v
+docker compose up -d postgres
+docker compose logs -f postgres</code></pre>
+  </div>
+</div>
+
+<div class="step" id="ts5">
+  <div class="step-header" onclick="toggleStep('ts5')">
+    <div class="step-num">?</div>
+    <div class="step-title">Permission denied on entrypoint.sh</div>
+    <div class="step-chevron">▶</div>
+  </div>
+  <div class="step-body">
+    <p>The script needs execute permission:</p>
+    <pre><code>chmod +x docker/swim-server/entrypoint.sh</code></pre>
+    <p>Then rebuild:</p>
+    <pre><code>docker compose up --build -d</code></pre>
+  </div>
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     NEXT MODULES
+════════════════════════════════════════════════════════════════════ -->
+<section id="next-modules">
+<h2>Phase 5 — Migrating the Next Modules</h2>
+
+<p>Once gen_lib builds and connect_to_database + errorfunc work inside Docker, you migrate the remaining 25 .pc files in this order:</p>
+
+<table>
+  <tr><th>Order</th><th>File</th><th>Location</th><th>Key SQL patterns</th></tr>
+  <tr><td>3</td><td>schfns.pc</td><td>library/sch_lib/</td><td>Schema queries, SELECTs</td></tr>
+  <tr><td>4</td><td>comfuncs.pc</td><td>library/tmh_lib/</td><td>Common utility SQL</td></tr>
+  <tr><td>5</td><td>TMHval.pc</td><td>library/tmh_lib/</td><td>Validation queries</td></tr>
+  <tr><td>6</td><td>FPDU_create.pc</td><td>library/mep_lib/</td><td>BYTEA / binary data</td></tr>
+  <tr><td>7</td><td>read_schconfig.pc</td><td>sch_system/</td><td>Config reads</td></tr>
+  <tr><td>8</td><td>init_hostvars.pc</td><td>library/mep_lib/</td><td>Init SELECTs</td></tr>
+  <tr><td>9</td><td>readMEPconf.pc</td><td>library/mep_lib/</td><td>MEP config read</td></tr>
+  <tr><td>10</td><td>q_manager.pc</td><td>sch_system/</td><td>Cursor loops, UPSERT</td></tr>
+  <tr><td>11</td><td>stp.pc ★</td><td>swim_server/stp/</td><td>Reference — already done</td></tr>
+  <tr><td>12</td><td>hce_server.pc</td><td>swim_server/hceserver/</td><td>Main server transactions</td></tr>
+  <tr><td>13</td><td>hkp.pc</td><td>swim_server/hkp/</td><td>Key ceremony ops</td></tr>
+  <tr><td>14</td><td>services.pc</td><td>swim_server/tsh/</td><td>Core service SQL</td></tr>
+  <tr><td>15</td><td>tsh_child.pc</td><td>swim_server/tsh/</td><td>Child process cursors</td></tr>
+  <tr><td>16–27</td><td>remaining</td><td>various</td><td>MEP, clone, UTP, ATP, etc.</td></tr>
+</table>
+
+<h3>For each module, follow this workflow</h3>
+
+<div class="step open" id="workflow">
+  <div class="step-header" onclick="toggleStep('workflow')">
+    <div class="step-num">→</div>
+    <div class="step-title">9-step process for every .pc file</div>
+    <div class="step-chevron">▶</div>
+  </div>
+  <div class="step-body">
+    <ol>
+      <li><strong>Dependency check</strong> — confirm all modules it calls are already migrated</li>
+      <li><strong>Source freeze</strong> — the .pc file is the truth; the .c Oracle generated is not</li>
+      <li><strong>SQL inventory</strong> — grep for all EXEC SQL lines: <code>grep -n "EXEC SQL" filename.pc</code></li>
+      <li><strong>Design mapping</strong> — for each EXEC SQL, write what the libpq replacement will be</li>
+      <li><strong>Code conversion</strong> — write the .c file using swim_pg.h macros</li>
+      <li><strong>Add tables to 01_swim_schema.sql</strong> — any new tables the module uses</li>
+      <li><strong>Local test</strong> — compile and run a basic test against the postgres container</li>
+      <li><strong>Rebuild Docker image</strong> — <code>docker compose up --build -d</code></li>
+      <li><strong>Verify in logs</strong> — check errorlog and container logs for connection success</li>
+    </ol>
+  </div>
+</div>
+</section>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     ORACLE TO PG REFERENCE
+════════════════════════════════════════════════════════════════════ -->
+<section id="oracle-to-pg">
+<h2>Oracle → PostgreSQL Quick Reference</h2>
+
+<p>Use this every time you migrate a new .pc file.</p>
+
+<table>
+  <tr><th>Oracle Pro*C pattern</th><th>PostgreSQL libpq replacement</th></tr>
+  <tr><td><code>EXEC SQL INCLUDE sqlca.h</code></td><td><code>#include "swim_pg.h"</code></td></tr>
+  <tr><td><code>EXEC SQL BEGIN DECLARE SECTION<br>char var[N];<br>EXEC SQL END DECLARE SECTION</code></td><td><code>char var[N];</code> (plain C, no DECLARE needed)</td></tr>
+  <tr><td><code>EXEC SQL CONNECT :u IDENTIFIED BY :p USING :d</code></td><td><code>connect_to_database()</code> (already done)</td></tr>
+  <tr><td><code>EXEC SQL SELECT col INTO :var FROM table WHERE id=:id</code></td><td><code>PQexecParams(swim_conn, "SELECT col FROM table WHERE id=$1", 1, NULL, params, NULL, NULL, 0)</code> then <code>SWIM_PG_VAL(res,0,0)</code></td></tr>
+  <tr><td><code>EXEC SQL INSERT INTO t (...) VALUES (:v1, :v2)</code></td><td><code>PQexecParams(swim_conn, "INSERT INTO t (...) VALUES ($1,$2)", 2, NULL, params, NULL, NULL, 0)</code></td></tr>
+  <tr><td><code>if (sqlca.sqlcode != 0)</code></td><td><code>if (SWIM_PG_ERR(res))</code></td></tr>
+  <tr><td><code>sqlca.sqlerrm.sqlerrmc</code></td><td><code>PQerrorMessage(swim_conn)</code></td></tr>
+  <tr><td><code>sqlca.sqlcode == 1403</code> (no rows)</td><td><code>SWIM_PG_NO_ROWS(res)</code></td></tr>
+  <tr><td><code>SELECT seq.nextval FROM dual INTO :var</code></td><td><code>swim_pg_nextval("seq", &var)</code></td></tr>
+  <tr><td><code>SELECT seq.currval FROM dual INTO :var</code></td><td><code>swim_pg_currval("seq", &var)</code></td></tr>
+  <tr><td><code>TO_DATE(to_char(sysdate,'DD-MM-YYYY'),'DD-MM-YYYY')</code></td><td><code>CURRENT_DATE</code></td></tr>
+  <tr><td><code>to_char(SYSDATE,'HH24:MI:SS')</code></td><td><code>to_char(NOW(),'HH24:MI:SS')</code></td></tr>
+  <tr><td><code>NVL(col, default)</code></td><td><code>COALESCE(col, default)</code></td></tr>
+  <tr><td><code>WHERE ROWNUM &lt;= n</code></td><td><code>LIMIT n</code></td></tr>
+  <tr><td>Oracle <code>DATE</code> (has time part)</td><td>PostgreSQL <code>TIMESTAMP</code> (DATE has no time)</td></tr>
+  <tr><td>Oracle <code>RAW(n)</code> / <code>BLOB</code></td><td>PostgreSQL <code>BYTEA</code></td></tr>
+  <tr><td>Oracle empty string <code>''</code> = NULL</td><td>PostgreSQL: <code>''</code> ≠ NULL — check both explicitly</td></tr>
+  <tr><td>Oracle identifiers case-insensitive</td><td>PostgreSQL identifiers lowercase by default — use consistent case</td></tr>
+  <tr><td><code>EXEC SQL COMMIT</code></td><td><code>swim_pg_commit()</code></td></tr>
+  <tr><td><code>EXEC SQL ROLLBACK</code></td><td><code>swim_pg_rollback()</code></td></tr>
+  <tr><td><code>EXEC SQL COMMIT WORK RELEASE</code></td><td><code>close_database_connection()</code></td></tr>
+</table>
+
+<div class="callout callout-danger">
+  <strong>Always call SWIM_PG_CLEAR(res) after every PQexecParams or PQexec call — on both the success path AND the failure path.</strong> Failure to do this causes memory leaks. It is the single most common mistake in libpq migration.
+</div>
+</section>
+
+</main>
+</div>
+
+<script>
+function toggleStep(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('open');
+}
+
+function copyCode(btn) {
+  const pre = btn.parentElement;
+  const code = pre.querySelector('code');
+  if (code) {
+    navigator.clipboard.writeText(code.innerText).then(() => {
+      btn.textContent = 'copied!';
+      setTimeout(() => btn.textContent = 'copy', 1500);
+    });
+  }
+}
+
+// Highlight active nav link on scroll
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('nav a');
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      navLinks.forEach(a => a.classList.remove('active'));
+      const active = document.querySelector(`nav a[href="#${entry.target.id}"]`);
+      if (active) active.classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+
+sections.forEach(s => observer.observe(s));
+
+// Open all steps by default on page load
+document.querySelectorAll('.step').forEach(s => s.classList.add('open'));
+</script>
+</body>
+</html>
